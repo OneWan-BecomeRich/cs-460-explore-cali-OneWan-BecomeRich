@@ -9,6 +9,7 @@ Endpoint #1 Top N Recommendations
 RecommendationController.java
 RecommendationService.java
 TourRatingRepository.java
+
 Endpoint #2 Customer-Specific Recommendations
 路徑：GET /recommendations/customer/{customerId}?limit={limit}
 功能：排除該 customer 已評分過的 tours，回傳推薦列表
@@ -21,6 +22,7 @@ limit 未提供 -> 使用預設 5
 RecommendationController.java
 RecommendationService.java
 TourRatingRepository.java
+
 Endpoint #3 Stretch Goal: Clear Cached Recommendations
 路徑：DELETE /recommendations/cache
 功能：清除 recommendation cache
@@ -32,6 +34,7 @@ RecommendationService.java
 ExplorecaliJpaApplication.java
 application.properties
 pom.xml
+
 DTO / Projection 與分層
 DTO：TourRecommendation
 Projection：TourSummary
@@ -39,11 +42,46 @@ Projection：TourSummary
 檔案：
 TourRecommendation.java
 TourSummary.java
+
 測試完成狀態
 新增 Service 與 Controller 測試，涵蓋 mapping、排序、空結果、驗證失敗、預設 limit、cache clear
 測試檔案：
 RecommendationServiceTest.java
 RecommendationControllerTest.java
 全專案測試結果：32 passed, 0 failed
+
 可補一句結尾：
 Implementation, validation, layered design, deterministic sorting, edge-case handling, and automated tests are all completed and passing.
+
+------------------------------
+新增補充（本次安全性與驗證證據）
+------------------------------
+
+Security 設定與角色權限完成
+1) SecurityConfig 完成
+- 使用 HTTP Basic + InMemory users
+- 帳號：user/password（ROLE_USER）、admin/admin123（ROLE_ADMIN）
+- GET /tours/**、/packages/**：USER 或 ADMIN 可用
+- POST/PUT/PATCH/DELETE /tours/**、/packages/**：僅 ADMIN
+- /actuator/health、/actuator/info、/swagger-ui/**、/v3/api-docs/**：permitAll
+
+2) 測試更新（withBasicAuth）
+- TourRatingControllerTest 已使用 template.withBasicAuth("user","password") 與 template.withBasicAuth("admin","admin123")
+- 新增 Extra Credit 測試：未帶憑證呼叫 GET /tours/{tourId}/ratings 應回 401
+
+JUnit 證據（已執行）
+- TourRatingControllerTest：Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+- 全專案測試：Tests run: 30, Failures: 0, Errors: 0, Skipped: 0
+- BUILD SUCCESS
+
+API 驗證證據（curl/Postman 等效）
+- 401-no-credentials: 401
+- 200-user-get: 200
+- 403-user-post: 403
+- admin-post-status: 201
+- admin-delete-status: 200
+- actuator-health-public: 200
+- swagger-ui-public: 200
+
+補充結論
+Recommendation 功能、Security 權限控制、401 未授權保護、JUnit 測試與 API 驗證證據皆已完成並通過。
