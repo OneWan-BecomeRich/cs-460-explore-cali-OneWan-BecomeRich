@@ -6,18 +6,22 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 import java.util.List;
 import java.util.NoSuchElementException;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -38,7 +42,10 @@ public class TourRatingControllerTest {
   private static final String TOUR_RATINGS_URL = "/tours/" + TOUR_ID + "/ratings";
 
   @Autowired
-  private TestRestTemplate restTemplate;
+  private TestRestTemplate template;
+
+  private TestRestTemplate userRestTemplate;
+  private TestRestTemplate adminRestTemplate;
 
   @MockBean
   private TourRatingService serviceMock;
@@ -49,20 +56,38 @@ public class TourRatingControllerTest {
   @Mock
   private Tour tourMock;
 
-  private RatingDto ratingDto = new RatingDto(SCORE, COMMENT,CUSTOMER_ID);
+  private RatingDto ratingDto = new RatingDto(SCORE, COMMENT, CUSTOMER_ID);
+
+  @BeforeEach
+  void setUp() {
+    this.userRestTemplate = template.withBasicAuth("user", "password");
+    this.adminRestTemplate = template.withBasicAuth("admin", "admin123");
+  }
 
   @Test
   void testCreateTourRating() {
 
-    restTemplate.postForEntity(TOUR_RATINGS_URL, ratingDto, RatingDto.class);
+    adminRestTemplate.postForEntity(TOUR_RATINGS_URL, ratingDto, RatingDto.class);
 
     verify(this.serviceMock).createNew(TOUR_ID, CUSTOMER_ID, SCORE, COMMENT);
   }
 
   @Test
-  void testDelete() {
+  void testUserCannotCreateTourRating() {
+    ResponseEntity<String> response = userRestTemplate.postForEntity(TOUR_RATINGS_URL, ratingDto, String.class);
 
-    restTemplate.delete(TOUR_RATINGS_URL + "/" + CUSTOMER_ID);
+    assertThat(response.getStatusCode(), is(HttpStatus.FORBIDDEN));
+  }
+
+  @Test
+  void testDelete() {
+    ResponseEntity<Void> response = adminRestTemplate.exchange(
+        TOUR_RATINGS_URL + "/" + CUSTOMER_ID,
+        HttpMethod.DELETE,
+        HttpEntity.EMPTY,
+        Void.class);
+
+    assertThat(response.getStatusCode(), is(HttpStatus.OK));
 
     verify(this.serviceMock).delete(TOUR_ID, CUSTOMER_ID);
   }
@@ -70,16 +95,24 @@ public class TourRatingControllerTest {
   @Test
   void testGetAllRatingsForTour() {
     when(serviceMock.lookupRatings(anyInt())).thenReturn(List.of(tourRatingMock));
-    ResponseEntity<String> res = restTemplate.getForEntity(TOUR_RATINGS_URL, String.class);
-  
+    ResponseEntity<String> res = userRestTemplate.getForEntity(TOUR_RATINGS_URL, String.class);
+
     assertThat(res.getStatusCode(), is(HttpStatus.OK));
     verify(serviceMock).lookupRatings(anyInt());
   }
 
   @Test
+  void testGetAllRatingsForTourWithoutCredentialsReturns401() {
+    ResponseEntity<String> response = template.getForEntity(TOUR_RATINGS_URL, String.class);
+
+    assertThat(response.getStatusCode(), is(HttpStatus.UNAUTHORIZED));
+    verifyNoInteractions(serviceMock);
+  }
+
+  @Test
   void testGetAverage() {
     when(serviceMock.lookupRatings(anyInt())).thenReturn(List.of(tourRatingMock));
-    ResponseEntity<String> res = restTemplate.getForEntity(TOUR_RATINGS_URL + "/average", String.class);
+    ResponseEntity<String> res = userRestTemplate.getForEntity(TOUR_RATINGS_URL + "/average", String.class);
 
     assertThat(res.getStatusCode(), is(HttpStatus.OK));
     verify(serviceMock).getAverageScore(TOUR_ID);
@@ -92,40 +125,40 @@ public class TourRatingControllerTest {
   void testUpdateWithPatch() {
     when(serviceMock.updateSome(anyInt(), anyInt(), any(), any())).thenReturn(tourRatingMock);
 
-    restTemplate.patchForObject(TOUR_RATINGS_URL, ratingDto, String.class);
+    adminRestTemplate.patchForObject(TOUR_RATINGS_URL, ratingDto, String.class);
     verify(this.serviceMock).updateSome(anyInt(), anyInt(), any(), any());
   }
 
   @Test
   void testUpdateWithPut() {
-    restTemplate.put(TOUR_RATINGS_URL, ratingDto);
+    adminRestTemplate.put(TOUR_RATINGS_URL, ratingDto);
 
     verify(this.serviceMock).update(TOUR_ID, CUSTOMER_ID, SCORE, COMMENT);
   }
 
   @Test
   void testCreateManyTourRatings() {
-    Integer customers[] = {123}; 
-    restTemplate.postForObject(TOUR_RATINGS_URL + "/batch?score=" + SCORE, customers,
-    String.class);
+    Integer customers[] = { 123 };
+    adminRestTemplate.postForObject(TOUR_RATINGS_URL + "/batch?score=" + SCORE, customers,
+        String.class);
 
     verify(serviceMock).rateMany(anyInt(), anyInt(), anyList());
   }
 
   /** Test unhappy Paths too to validate GlobalExceptionHandler */
-  
+
   @Test
   public void test404() {
     when(serviceMock.lookupRatings(anyInt())).thenThrow(new NoSuchElementException());
-    ResponseEntity<String> res = restTemplate.getForEntity(TOUR_RATINGS_URL, String.class);
-  
+    ResponseEntity<String> res = userRestTemplate.getForEntity(TOUR_RATINGS_URL, String.class);
+
     assertThat(res.getStatusCode(), is(HttpStatus.NOT_FOUND));
   }
 
   @Test
   public void test400() {
     when(serviceMock.lookupRatings(anyInt())).thenThrow(new ConstraintViolationException(null));
-    ResponseEntity<String> res = restTemplate.getForEntity(TOUR_RATINGS_URL, String.class);
+    ResponseEntity<String> res = userRestTemplate.getForEntity(TOUR_RATINGS_URL, String.class);
 
     assertThat(res.getStatusCode(), is(HttpStatus.BAD_REQUEST));
   }

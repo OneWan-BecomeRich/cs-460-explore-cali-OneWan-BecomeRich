@@ -34,17 +34,22 @@ Docker Compose launches a `mysql-db` service and a `jpa-app` service.
 After both containers are up, interact with the REST endpoints:
 
 ```bash
-# Create a tour package
-curl -X POST http://localhost:8080/packages \
+# Reads (any authenticated user)
+curl -u user:password http://localhost:8080/packages
+curl -u user:password http://localhost:8080/tours/1/ratings
+
+# Mutations on /packages/** or /tours/** (ADMIN only)
+curl -u admin:admin123 -X POST http://localhost:8080/packages \
   -H 'Content-Type: application/json' \
   -d '{"code":"BB","name":"Beekeepers you Betcha"}'
 
-# List tour packages
-curl http://localhost:8080/packages
-
-# Delete the tour package
-curl -X DELETE http://localhost:8080/packages/BB
+curl -u admin:admin123 -X DELETE http://localhost:8080/packages/BB
 ```
+
+Postman users: set Authorization to Basic Auth.
+
+* Reads: username `user`, password `password`
+* Mutations on `/packages/**` or `/tours/**`: username `admin`, password `admin123`
 
 Use `docker compose down` to stop the services when finished.
 

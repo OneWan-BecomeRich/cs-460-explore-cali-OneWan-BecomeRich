@@ -10,6 +10,7 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 
 import java.util.List;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,17 +25,26 @@ import org.springframework.http.ResponseEntity;
 class RecommendationControllerTest {
 
   @Autowired
-  private TestRestTemplate restTemplate;
+  private TestRestTemplate template;
+
+  private TestRestTemplate userRestTemplate;
+  private TestRestTemplate adminRestTemplate;
 
   @MockBean
   private RecommendationService service;
+
+  @BeforeEach
+  void setUp() {
+    this.userRestTemplate = template.withBasicAuth("user", "password");
+    this.adminRestTemplate = template.withBasicAuth("admin", "admin123");
+  }
 
   @Test
   void top_validRequest_returns200AndExpectedJsonShape() {
     when(service.recommendTopN(5)).thenReturn(List.of(
         new TourRecommendation(42, "Sunset Kayak Adventure", 4.9, 152L)));
 
-    ResponseEntity<String> response = restTemplate.getForEntity("/recommendations/top/5", String.class);
+    ResponseEntity<String> response = userRestTemplate.getForEntity("/recommendations/top/5", String.class);
 
     assertThat(response.getStatusCode(), is(HttpStatus.OK));
     assertThat(response.getBody(), containsString("\"tourId\":42"));
@@ -46,7 +56,7 @@ class RecommendationControllerTest {
 
   @Test
   void top_invalidLimit_returns400() {
-    ResponseEntity<String> response = restTemplate.getForEntity("/recommendations/top/0", String.class);
+    ResponseEntity<String> response = userRestTemplate.getForEntity("/recommendations/top/0", String.class);
 
     assertThat(response.getStatusCode(), is(HttpStatus.BAD_REQUEST));
     verifyNoInteractions(service);
@@ -54,7 +64,7 @@ class RecommendationControllerTest {
 
   @Test
   void customer_invalidCustomerId_returns400() {
-    ResponseEntity<String> response = restTemplate.getForEntity("/recommendations/customer/0", String.class);
+    ResponseEntity<String> response = userRestTemplate.getForEntity("/recommendations/customer/0", String.class);
 
     assertThat(response.getStatusCode(), is(HttpStatus.BAD_REQUEST));
     verifyNoInteractions(service);
@@ -65,7 +75,7 @@ class RecommendationControllerTest {
     when(service.recommendForCustomer(123, 5)).thenReturn(List.of(
         new TourRecommendation(18, "Coastal Bike Ride", 4.7, 44L)));
 
-    ResponseEntity<String> response = restTemplate.getForEntity("/recommendations/customer/123", String.class);
+    ResponseEntity<String> response = userRestTemplate.getForEntity("/recommendations/customer/123", String.class);
 
     assertThat(response.getStatusCode(), is(HttpStatus.OK));
     assertThat(response.getBody(), containsString("\"tourId\":18"));
@@ -74,7 +84,7 @@ class RecommendationControllerTest {
 
   @Test
   void clearCache_returns204() {
-    ResponseEntity<Void> response = restTemplate.exchange(
+    ResponseEntity<Void> response = adminRestTemplate.exchange(
         "/recommendations/cache",
         HttpMethod.DELETE,
         HttpEntity.EMPTY,
