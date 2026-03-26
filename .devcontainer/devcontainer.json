@@ -1,7 +1,8 @@
 {
   "name": "Java",
-  // Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
-  "image": "mcr.microsoft.com/devcontainers/java:1-21-bullseye",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
   "features": {
     "ghcr.io/devcontainers/features/java:1": {
       "version": "none",
@@ -10,7 +11,9 @@
     },
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
     "ghcr.io/devcontainers/features/common-utils:2": {
-      "installZsh": "true"
+      "installZsh": "true",
+      "installOhMyZsh": "true",
+      "installYarnUsingApt": "false"
     },
     "ghcr.io/devcontainers/features/aws-cli:1": {}
   },
@@ -34,14 +37,6 @@
       ]
     }
   },
-  //  "extensions": [
-  //    "GitHub.github-vscode-theme",
-  //    "rangav.vscode-thunder-client",
-  //    "vmware.vscode-boot-dev-pack"
-  // Additional Extensions Here
-  //  ],
   "onCreateCommand": "echo 'PROMPT=\"$ \"' >> ~/.zshrc",
   "postAttachCommand": "git pull --all"
-  // Update welcome text and set terminal prompt to '$ '
 }
-// DevContainer Reference: https://code.visualstudio.com/docs/remote/devcontainerjson-reference
