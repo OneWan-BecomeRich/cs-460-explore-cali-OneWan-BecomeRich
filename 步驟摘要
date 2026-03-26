@@ -1,0 +1,49 @@
+本次 lab 已完成 Recommendation Service 三個端點（含 stretch goal）並通過測試。
+
+Endpoint #1 Top N Recommendations
+路徑：GET /recommendations/top/{limit}
+功能：回傳全系統 Top N tours
+排序：averageScore 降冪、reviewCount 降冪、title 升冪（deterministic）
+驗證：limit 使用 @Min(1) 與 @Max(100)；非法輸入回 400
+相關實作：
+RecommendationController.java
+RecommendationService.java
+TourRatingRepository.java
+Endpoint #2 Customer-Specific Recommendations
+路徑：GET /recommendations/customer/{customerId}?limit={limit}
+功能：排除該 customer 已評分過的 tours，回傳推薦列表
+驗證：customerId >= 1，limit 預設 5 且範圍 1~100
+邊界情況：
+customer 已評完可推薦 tour -> 回 200 + []
+customerId <= 0 -> 回 400
+limit 未提供 -> 使用預設 5
+相關實作：
+RecommendationController.java
+RecommendationService.java
+TourRatingRepository.java
+Endpoint #3 Stretch Goal: Clear Cached Recommendations
+路徑：DELETE /recommendations/cache
+功能：清除 recommendation cache
+回應：204 No Content
+實作：Spring Cache + Caffeine，Service 使用 @Cacheable 與 @CacheEvict(allEntries = true)
+相關實作：
+RecommendationController.java
+RecommendationService.java
+ExplorecaliJpaApplication.java
+application.properties
+pom.xml
+DTO / Projection 與分層
+DTO：TourRecommendation
+Projection：TourSummary
+架構：Controller 僅處理 request/response，Service 處理 mapping 與流程，Repository 處理 DB query
+檔案：
+TourRecommendation.java
+TourSummary.java
+測試完成狀態
+新增 Service 與 Controller 測試，涵蓋 mapping、排序、空結果、驗證失敗、預設 limit、cache clear
+測試檔案：
+RecommendationServiceTest.java
+RecommendationControllerTest.java
+全專案測試結果：32 passed, 0 failed
+可補一句結尾：
+Implementation, validation, layered design, deterministic sorting, edge-case handling, and automated tests are all completed and passing.
